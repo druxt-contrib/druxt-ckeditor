@@ -11,7 +11,7 @@
  * into the editor, and back on the way out.
  *
  * String work rather than DOM work, because this also has to run in the
- * tests.
+ * tests. The one exception is a caption's own markup, in `closeMarkup`.
  */
 
 import { CAPTION_FILTER } from './formats'
@@ -125,7 +125,7 @@ export function decodeAttribute(value) {
  * is where CKEditor reads one. Left outside, the link ends up in the caption.
  */
 export function toEditorCaptions(html) {
-  if (!html || !String(html).includes('data-caption')) return html
+  if (!html || !/data-caption/i.test(html)) return html
 
   const text = String(html)
   const tags = findTags(text)
@@ -148,10 +148,22 @@ export function toEditorCaptions(html) {
       stripped = tags[i - 1].text + stripped + tags[i + 1].text
     }
     const open = `<figure class="${['image', classes].filter(Boolean).join(' ')}"${style ? ` style="${style}"` : ''}>`
-    out += `${text.slice(at, start)}${open}${stripped}<figcaption>${decodeAttribute(caption)}</figcaption></figure>`
+    out += `${text.slice(at, start)}${open}${stripped}<figcaption>${closeMarkup(decodeAttribute(caption))}</figcaption></figure>`
     at = end
   })
   return out + text.slice(at)
+}
+
+/**
+ * A caption with everything it opens closed again.
+ *
+ * A comment or a tag left open in the attribute would otherwise take the rest
+ * of the field into the caption, and the editor would delete it. Parsed on its
+ * own, as Drupal's editor does. A caption with no markup is left as it is.
+ */
+function closeMarkup(caption) {
+  if (!caption.includes('<')) return caption
+  return new DOMParser().parseFromString(caption, 'text/html').body.innerHTML
 }
 
 /** Whether there is nothing but whitespace between two tags. */
@@ -213,7 +225,13 @@ function captionedFigure(text, tags, i) {
     img: img.text,
     link: link ? link.text : '',
     unlink: link ? unlink.text : '',
-    caption: text.slice(open.end, close.start).trim(),
+    // CKEditor fills an empty caption with `&nbsp;`.
+    caption: text
+      .slice(open.end, close.start)
+      .replace(/^(?:&nbsp;)+$/, '')
+      .trim(),
+    captionStart: open.start,
+    captionEnd: close.end,
     end: end.end,
   }
 }
@@ -223,6 +241,7 @@ function captionedFigure(text, tags, i) {
  *
  * A figure with no caption in it is left alone rather than unwrapped: that is
  * CKEditor's own markup for a plain block image, and Drupal stores it as such.
+ * An empty caption is dropped, so the figure is one of those.
  */
 export function fromEditorCaptions(html) {
   if (!html || !String(html).includes('<figcaption')) return html
@@ -233,7 +252,12 @@ export function fromEditorCaptions(html) {
   let at = 0
   tags.forEach((tag, i) => {
     const found = captionedFigure(text, tags, i)
-    if (!found || !found.caption) return
+    if (!found) return
+    if (!found.caption) {
+      out += text.slice(at, found.captionStart)
+      at = found.captionEnd
+      return
+    }
     const image = withCaption(found.img, tag.text, found.caption)
     out += text.slice(at, tag.start) + found.link + image + found.unlink
     at = found.end

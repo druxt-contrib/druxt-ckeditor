@@ -39,9 +39,43 @@ test('an apostrophe written as a hex reference decodes like a decimal one', () =
 })
 
 test('a figure with no caption is left as the editor wrote it', () => {
-  const figure =
-    '<figure class="image"><img src="/a.png"><figcaption></figcaption></figure>'
+  const figure = '<figure class="image"><img src="/a.png"></figure>'
   assert.equal(fromEditorCaptions(figure), figure)
+})
+
+test('a caption with nothing in it is not stored', () => {
+  // CKEditor fills an empty caption with a space. Stored, Drupal renders it.
+  const figure = (caption) =>
+    `<figure class="image"><a href="/x"><img src="/a.png"></a>${caption}</figure>`
+  for (const text of ['', '&nbsp;', ' \u00a0'])
+    assert.equal(
+      fromEditorCaptions(figure(`<figcaption>${text}</figcaption>`)),
+      figure('')
+    )
+  assert.match(
+    fromEditorCaptions(figure('<figcaption>a&nbsp;b</figcaption>')),
+    /data-caption="a&amp;nbsp;b"/
+  )
+})
+
+test('a caption attribute is found in any case', () => {
+  assert.equal(
+    toEditorCaptions('<IMG SRC="/a.png" DATA-CAPTION="Hi">'),
+    '<figure class="image"><IMG SRC="/a.png"><figcaption>Hi</figcaption></figure>'
+  )
+})
+
+test('markup a caption leaves open ends with the caption', () => {
+  const editor = (caption) =>
+    toEditorCaptions(
+      `<img src="/a.png" data-caption="${encodeAttribute(caption)}"><p>after</p>`
+    )
+  const expected = (caption) =>
+    `<figure class="image"><img src="/a.png"><figcaption>${caption}</figcaption></figure><p>after</p>`
+  assert.equal(editor('a <!-- b'), expected('a <!-- b-->'))
+  assert.equal(editor('a <b'), expected('a '))
+  assert.equal(editor('a <em>b'), expected('a <em>b</em>'))
+  assert.equal(editor('a </figcaption>b'), expected('a b'))
 })
 
 test('captions are attributes only where Drupal will build the figure back', () => {

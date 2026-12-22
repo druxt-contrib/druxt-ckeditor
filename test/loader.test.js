@@ -222,3 +222,13 @@ test('a link around an image is understood', () => {
   const LinkImage = class {}
   assert.deepEqual(editorPlugins({ link: { LinkImage } }), [LinkImage])
 })
+
+test('a table keeps its caption, in the markup Drupal stores', () => {
+  const table = {
+    Table: class {},
+    TableToolbar: class {},
+    TableCaption: class {},
+    PlainTableOutput: class {},
+  }
+  assert.deepEqual(editorPlugins({ table }), Object.values(table))
+})

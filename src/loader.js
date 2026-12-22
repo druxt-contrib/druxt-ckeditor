@@ -87,6 +87,10 @@ const PLUGINS = [
   'blockQuote.BlockQuote',
   'table.Table',
   'table.TableToolbar',
+  // As Drupal loads them. Without the first a table's caption is deleted, and
+  // without the second the table is wrapped in a figure.
+  'table.TableCaption',
+  'table.PlainTableOutput',
   'horizontalLine.HorizontalLine',
   'heading.Heading',
   'codeBlock.CodeBlock',
@@ -121,7 +125,12 @@ export const BUTTON_PLUGINS = {
   bulletedList: ['list.List'],
   numberedList: ['list.List'],
   blockQuote: ['blockQuote.BlockQuote'],
-  insertTable: ['table.Table', 'table.TableToolbar'],
+  insertTable: [
+    'table.Table',
+    'table.TableToolbar',
+    'table.TableCaption',
+    'table.PlainTableOutput',
+  ],
   horizontalLine: ['horizontalLine.HorizontalLine'],
   heading: ['heading.Heading'],
   codeBlock: ['codeBlock.CodeBlock'],

@@ -35,8 +35,10 @@ function fakeEditor(config) {
   return {
     plugins: { has: () => false },
     getData: () => data,
+    // CKEditor reports its own setData as a change too.
     setData: (next) => {
       data = next
+      if (listeners['change:data']) listeners['change:data']()
     },
     type: (next) => {
       data = next
@@ -157,8 +159,8 @@ describe('DruxtCkeditor', () => {
     expect(config.licenseKey).toBe('GPL')
     expect(config.image.toolbar).toEqual(DEFAULTS.image.toolbar)
     expect(config.ui.viewportOffset).toEqual({ top: 40 })
-    // Bold and Image from the namespace, then the two Drupal plugins.
-    expect(config.plugins).toHaveLength(4)
+    // Bold and Image from the namespace, then the three Drupal plugins.
+    expect(config.plugins).toHaveLength(5)
     expect(config.initialData).toBe(
       '<p><figure class="image"><img src="https://drupal.example.com/sites/default/files/a.png"><figcaption>Hi</figcaption></figure></p>'
     )
@@ -197,6 +199,68 @@ describe('DruxtCkeditor', () => {
     expect(editor.destroy).toHaveBeenCalled()
   })
 
+  test('a value from outside is not emitted as an edit, and typing after it is', async () => {
+    const created = []
+    loader.loadCkeditor.mockResolvedValue(fakeNamespace(created))
+    const wrapper = mountEditor({ store: storeWith() })
+    await flush()
+    await flush()
+    const { editor } = created[0]
+    const setData = editor.setData
+    // The editor drops what its schema does not know, as CKEditor does.
+    editor.setData = (html) => setData(html.replace(/<cite>|<\/cite>/g, ''))
+    await wrapper.setProps({ value: '<p><cite>One</cite></p>' })
+    await wrapper.setProps({ value: '<p><cite>Two</cite></p>' })
+    expect(editor.getData()).toBe('<p>Two</p>')
+    expect(wrapper.emitted('input')).toBeUndefined()
+    editor.type('<p>Two!</p>')
+    expect(wrapper.emitted('input')).toEqual([['<p>Two!</p>']])
+  })
+
+  test('typing is still emitted after a value the editor refused', async () => {
+    const created = []
+    loader.loadCkeditor.mockResolvedValue(fakeNamespace(created))
+    const wrapper = mountEditor({ store: storeWith() })
+    await flush()
+    await flush()
+    const { editor } = created[0]
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+    editor.setData = () => {
+      throw new Error('refused')
+    }
+    await wrapper.setProps({ value: '<p>Bad</p>' })
+    expect(error).toHaveBeenCalled()
+    error.mockRestore()
+    editor.type('<p>Typed</p>')
+    expect(wrapper.emitted('input')).toEqual([['<p>Typed</p>']])
+  })
+
+  test('a value from outside replaces the source shown in source mode', async () => {
+    const created = []
+    loader.loadCkeditor.mockResolvedValue(fakeNamespace(created))
+    const wrapper = mountEditor({ store: storeWith() })
+    await flush()
+    await flush()
+    const { editor } = created[0]
+    // CKEditor fills the source when the mode is entered, and at no other time.
+    const source = {
+      shown: '<p>Hi</p>',
+      mode: true,
+      get isSourceEditingMode() {
+        return this.mode
+      },
+      set isSourceEditingMode(mode) {
+        this.mode = mode
+        if (mode) this.shown = editor.getData()
+      },
+    }
+    editor.plugins = { has: () => true, get: () => source }
+    await wrapper.setProps({ value: '<p>Other</p>' })
+    expect(source.mode).toBe(true)
+    expect(source.shown).toBe('<p>Other</p>')
+    expect(wrapper.emitted('input')).toBeUndefined()
+  })
+
   test('a value set while the editor is being created is not lost', async () => {
     const namespace = fakeNamespace([])
     let editor
@@ -231,7 +295,7 @@ describe('DruxtCkeditor', () => {
     await wrapper.trigger('input')
     expect(wrapper.emitted('input')).toBeUndefined()
     source.isSourceEditingMode = true
-    editor.setData('<p>From source</p>')
+    editor.getData = () => '<p>From source</p>'
     await wrapper.trigger('input')
     expect(wrapper.emitted('input')).toEqual([['<p>From source</p>']])
   })

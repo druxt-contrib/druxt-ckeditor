@@ -21,6 +21,7 @@ import { DEFAULT_PACKAGES } from './loader'
 import { withoutTrailingSlash } from './url'
 
 export * from './captions'
+export * from './emphasis'
 export * from './files'
 export * from './formats'
 export * from './image'

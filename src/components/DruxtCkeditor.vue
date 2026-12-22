@@ -17,6 +17,7 @@
  * to changes, and every keystroke is silently dropped.
  */
 import {
+  DrupalEmphasis,
   DrupalImageCompatibility,
   FALLBACK_TOOLBAR,
   captionsAreAttributes,
@@ -57,6 +58,8 @@ export default {
     liveFilters: { format: null, names: null },
     /** Set by beforeDestroy(), for create() to check when it resumes. */
     gone: false,
+    /** Set while a value from outside goes in, which is not an edit. */
+    pushing: false,
   }),
 
   computed: {
@@ -143,7 +146,7 @@ export default {
       // Only push into CKEditor when the change came from somewhere else;
       // setData on every keystroke would move the caret to the start.
       if (this.editor && this.outOfEditor(this.editor.getData()) !== to) {
-        this.editor.setData(this.intoEditor(to))
+        this.push(to)
       }
     },
   },
@@ -215,6 +218,34 @@ export default {
     },
 
     /**
+     * Put a value from outside into the editor.
+     *
+     * CKEditor reports this as a change, before `setData` returns. Emitting it
+     * would replace the parent's value with what the editor kept of it, when
+     * nobody edited anything. The source view reads the data only when it is
+     * entered, so it is left and entered again.
+     */
+    push(value) {
+      const source = this.shownSource()
+      this.pushing = true
+      try {
+        if (source) source.isSourceEditingMode = false
+        this.editor.setData(this.intoEditor(value))
+        if (source) source.isSourceEditingMode = true
+      } finally {
+        this.pushing = false
+      }
+    },
+
+    /** The source editing plugin while the source is shown, else null. */
+    shownSource() {
+      const { plugins } = this.editor || {}
+      if (!plugins || !plugins.has('SourceEditing')) return null
+      const source = plugins.get('SourceEditing')
+      return source.isSourceEditingMode ? source : null
+    },
+
+    /**
      * What is typed while the source is shown.
      *
      * CKEditor puts the source into the model only when it is left, or when
@@ -222,10 +253,8 @@ export default {
      * the edit. Its own listener is on the textarea, so it has run by now.
      */
     onInput() {
-      const { editor } = this
-      if (!editor || !editor.plugins.has('SourceEditing')) return
-      if (!editor.plugins.get('SourceEditing').isSourceEditingMode) return
-      this.$emit('input', this.outOfEditor(editor.getData()))
+      if (!this.shownSource()) return
+      this.$emit('input', this.outOfEditor(this.editor.getData()))
     },
 
     async create(namespace, items) {
@@ -245,6 +274,7 @@ export default {
             // the schema does not know is stripped on the way in, silently.
             plugins: [
               ...editorPlugins(namespace),
+              DrupalEmphasis,
               DrupalImageCompatibility,
               imageUploadAdapter(() => this.uploadOptions),
             ],
@@ -264,6 +294,7 @@ export default {
         // The field was still a textarea while the editor was being created.
         if (this.value !== initial) editor.setData(this.intoEditor(this.value))
         editor.model.document.on('change:data', () => {
+          if (this.pushing) return
           this.$emit('input', this.outOfEditor(editor.getData()))
         })
         this.editor = editor
