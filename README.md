@@ -154,6 +154,15 @@ generated site doesn't need a backend. Run `npm run build`, then
 `npm run example:setup`, then `npm run example:dev`. With the backend running,
 `npm run example:generate` writes the static site.
 
+## More documentation
+
+These pages are also published as a [documentation
+site](https://contrib.druxtjs.org/druxt-ckeditor/).
+
+- [Drupal setup](docs/drupal-setup.md), the resource list, the text format and
+  the field an upload goes through
+- [Troubleshooting](docs/troubleshooting.md)
+
 ## Licence
 
 MIT.
