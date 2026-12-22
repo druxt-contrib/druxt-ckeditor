@@ -151,6 +151,25 @@ test('a base whose core failed does not hold the page to it', async () => {
   assert.equal(again.scripts[0].src, '/two/ckeditor5-dll/ckeditor5-dll.js')
 })
 
+test('a core that fails after its timeout lets go of the page too', async () => {
+  const slow = fakeDocument({ hang: ['/one/'] })
+  const options = { packages: [], window: { CKEditor5: {} } }
+  await assert.rejects(
+    loadCkeditor({
+      ...options,
+      document: slow.document,
+      base: '/one',
+      timeout: 5,
+    }),
+    /Timed out/
+  )
+  slow.scripts[0].onerror()
+  await new Promise((resolve) => setTimeout(resolve))
+  const again = fakeDocument()
+  await loadCkeditor({ ...options, document: again.document, base: '/two' })
+  assert.equal(again.scripts[0].src, '/two/ckeditor5-dll/ckeditor5-dll.js')
+})
+
 test('the default package list is the one Drupal ships', async () => {
   const { document, scripts } = fakeDocument()
   await loadCkeditor({ base: '/x', document, window: { CKEditor5: {} } })

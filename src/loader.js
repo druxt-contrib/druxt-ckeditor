@@ -235,16 +235,12 @@ export async function loadCkeditor({
 } = {}) {
   if (!document) throw new Error('CKEditor needs a document to load into.')
   if (!base) throw new Error('No base URL to load CKEditor from.')
-  const from = pageBase || base
+  // A core that failed ran nothing, and is forgotten. One that timed out may
+  // still arrive, so it is kept.
+  const from =
+    pageBase && loaded.has(scriptUrl(pageBase, CORE)) ? pageBase : base
   pageBase = from
-  const core = scriptUrl(from, CORE)
-  try {
-    await loadScript(core, { document, timeout })
-  } catch (error) {
-    // One that failed ran nothing. One that timed out may still arrive.
-    if (!loaded.has(core)) pageBase = null
-    throw error
-  }
+  await loadScript(scriptUrl(from, CORE), { document, timeout })
   await Promise.all(
     packages.map((name) =>
       loadScript(scriptUrl(from, name), { document, timeout })

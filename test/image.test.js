@@ -420,8 +420,10 @@ test('an upload the author called off is not held, and does not finish', async (
   await Promise.resolve()
   instance.abort()
   assert.equal(sent.signal.aborted, true)
-  refuse({ response: { status: 401 } })
+  // Before the request has settled, as an old axios doesn't stop it.
   await assert.rejects(upload, /called off/)
+  refuse({ response: { status: 401 } })
+  await new Promise((resolve) => setTimeout(resolve))
   assert.deepEqual(held, [])
 })
 

@@ -28,6 +28,8 @@
 import { uploadHeaders, uploadUrl } from './upload'
 import { withoutTrailingSlash } from './url'
 
+const CALLED_OFF = 'The upload was called off.'
+
 /**
  * Send one file and describe what came back.
  *
@@ -41,7 +43,7 @@ export async function uploadImage(file, options) {
   const { backendUrl, resourceType, field, endpoint, request, hold, signal } =
     options || {}
   const checkWanted = () => {
-    if (signal && signal.aborted) throw new Error('The upload was called off.')
+    if (signal && signal.aborted) throw new Error(CALLED_OFF)
   }
 
   // What the editor shows when the bytes cannot be sent: the file itself, read
@@ -151,15 +153,18 @@ export function imageUploadAdapter(options) {
       plugins.get('FileRepository').createUploadAdapter = (loader) => {
         const controller = new AbortController()
         const { signal } = controller
+        // Axios before 0.22 lets the request finish. The upload ends here
+        // without waiting for it, and its answer is dropped.
+        const calledOff = new Promise((resolve, reject) =>
+          signal.addEventListener('abort', () => reject(new Error(CALLED_OFF)))
+        )
+        calledOff.catch(() => {})
+        const send = async () =>
+          uploadImage(await loader.file, { ...current(), signal })
         return {
-          async upload() {
-            return uploadImage(await loader.file, { ...current(), signal })
-          },
-          // The author took the image out. Axios before 0.22 lets the request
-          // finish, and its answer is dropped.
-          abort() {
-            controller.abort()
-          },
+          upload: () => Promise.race([send(), calledOff]),
+          // The author took the image out.
+          abort: () => controller.abort(),
         }
       }
     }

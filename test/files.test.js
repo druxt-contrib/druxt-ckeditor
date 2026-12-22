@@ -174,6 +174,13 @@ test('a copy served from under the backend folds back once', () => {
   // The other way round, where the shorter prefix is the site's copy.
   assert.equal(
     storedFileUrls(
+      '<img src="https://backend.test/sites/default/files/a.png">',
+      { to: 'https://backend.test/sites/', backendUrl: 'https://backend.test' }
+    ),
+    html
+  )
+  assert.equal(
+    storedFileUrls(
       '<img src="https://backend.test/sites/default/files/copy/a.png">',
       { to: '/sites/default/files/copy/', backendUrl: 'https://backend.test' }
     ),
