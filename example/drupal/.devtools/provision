@@ -51,6 +51,15 @@ if (str_contains($settings_contents, $commented_include)) {
 elseif (!str_contains($settings_contents, $active_include)) {
   FAIL('Could not find the expected settings.local.php include block (commented or active) in %s. The file may have changed shape - update this script\'s anchor rather than skipping the patch.', $settings_php);
 }
+// site:install writes the database it used to the end of settings.php, where
+// it wins over settings.local.php. Take it out, or the next run reinstalls
+// that database, whatever DB_FILE says.
+$installed = "/^\\\$databases\\['default'\\]\\['default'\\] = array \\(\\n.*?^\\);\\n/ms";
+$settings_contents = (string) file_get_contents($settings_php);
+if (preg_match($installed, $settings_contents)) {
+  chmod($settings_php, 0644);
+  file_put_contents($settings_php, preg_replace($installed, '', $settings_contents));
+}
 PASS('settings.php includes settings.local.php.');
 
 TASK('Configuring the SQLite database at %s.', $db_file);
@@ -64,6 +73,13 @@ file_put_contents('web/sites/default/settings.local.php', sprintf(
   $db_file_php
 ));
 PASS('SQLite database configured.');
+
+TASK('Checking that Drupal uses that database.');
+$db_used = trim(drush('status --field=db-name'));
+if ($db_used !== $db_file) {
+  FAIL('Drupal uses "%s". Remove the $databases setting from %s.', $db_used, $settings_php);
+}
+PASS('Drupal uses %s.', $db_file);
 
 TASK('Running drush site:install standard.');
 drush('site:install standard --site-name=%s', 'druxt-ckeditor');

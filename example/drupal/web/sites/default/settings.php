@@ -769,11 +769,4 @@ $settings['migrate_node_migrate_type_classic'] = FALSE;
 if (file_exists($app_root . '/' . $site_path . '/settings.local.php')) {
   include $app_root . '/' . $site_path . '/settings.local.php';
 }
-$databases['default']['default'] = array (
-  'database' => '/tmp/druxt-ckeditor-drupal-site.sqlite',
-  'prefix' => '',
-  'driver' => 'sqlite',
-  'namespace' => 'Drupal\\sqlite\\Driver\\Database\\sqlite',
-  'autoload' => 'core/modules/sqlite/src/Driver/Database/sqlite/',
-);
 $settings['config_sync_directory'] = 'sites/default/files/config_7IXGiJzXDGKijFs8xut48e66jUXWpzU_GcDm-AOl-nrH86w3s4hyzQVMFJ6U36Sl4QwnOz-oDQ/sync';
