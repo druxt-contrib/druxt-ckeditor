@@ -89,7 +89,7 @@ the backend, and setting it points at the site's own copy.
 
 **An inserted image never reaches Drupal.** The component's `hold` event fires
 with `{ file, dataUrl }` when there is nowhere to send the bytes, which means
-no `upload` prop, no session, or a field that refused the request. The editor
+no `upload` prop, or a 401 or 403 from Drupal, as when nobody is signed in. The editor
 carries on with the data URL so the draft is not lost.
 
 ## Reading the configuration the frontend actually used

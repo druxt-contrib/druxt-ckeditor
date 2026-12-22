@@ -98,7 +98,7 @@ delete operations.
 Give the role that uploads whatever permission the field needs, which is
 ordinarily `create` on the bundle plus access to the field.
 
-Without a session, or where Drupal answers 401 or 403, the image is held
+With no upload field, or where Drupal answers 401 or 403, the image is held
 as a data URL and reported through the component's `hold` event. The editor
 keeps editing, so nothing a reader typed is lost, and the site decides what to
 do with the held file.
