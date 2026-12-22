@@ -2,9 +2,10 @@
  * The `$druxtCkeditor` plugin, one per app.
  *
  * Where the scripts and the files live is decided here, at call time. So a
- * site that repoints `$druxt.options.baseUrl` at runtime gets the editor from
- * the new backend on the next load. The Nuxt module only passes options
- * through. The base URL is the Druxt client's.
+ * site that repoints `$druxt.options.baseUrl` at runtime gets its files from
+ * the new backend at once. A page that has loaded the scripts keeps them, as
+ * CKEditor can't be loaded twice. The Nuxt module only passes options through.
+ * The base URL is the Druxt client's.
  */
 import { loadCkeditor } from './loader'
 import { withoutTrailingSlash } from './url'

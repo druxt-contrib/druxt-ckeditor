@@ -86,6 +86,9 @@ export function scriptMiddleware(sources, { read }) {
     const source = files.get(String(req.url || '').split('?')[0])
     if (!source) return next()
     res.setHeader('Content-Type', 'text/javascript; charset=utf-8')
-    read(source).on('error', next).pipe(res)
+    const file = read(source).on('error', next)
+    // `pipe` leaves the file open when the client goes away.
+    res.on('close', () => file.destroy())
+    file.pipe(res)
   }
 }

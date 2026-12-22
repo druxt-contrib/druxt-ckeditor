@@ -137,16 +137,22 @@ Where they cannot be read, `toolbars` and `filters` in the options answer,
 and after them the built-in toolbar. An inserted image is uploaded over
 JSON:API through the Druxt client. With the `druxt-auth` module installed the
 request carries the signed-in session's bearer token, refreshed when it
-expires. Without a session the image is held as a data URL and reported
-through `hold`, and the editor still edits, so nothing is lost. `druxt-auth`
-is not a dependency of this module: the authentication is picked up at runtime
-when it is present.
+expires. `druxt-auth` is not a dependency of this module: the authentication is
+picked up at runtime when it is present.
+
+The image is held as a data URL and reported through `hold` when there is no
+upload field or no Druxt client, or when Drupal answers 401 or 403. With an
+upload field set, the file is sent whether or not anyone is signed in, and
+Drupal decides. Any other failure, such as a lost connection, leaves the image
+out and isn't reported through `hold`.
 
 ## Example
 
 `example/` is a Drupal 11 backend and a Nuxt application that mounts the
 editor on `basic_html`, with `copy` pointing at the backend checkout so the
-generated site doesn't need a backend. `npm run example:setup` builds it.
+generated site doesn't need a backend. Run `npm run build`, then
+`npm run example:setup`, then `npm run example:dev`. With the backend running,
+`npm run example:generate` writes the static site.
 
 ## Licence
 

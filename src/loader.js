@@ -165,9 +165,18 @@ export function scriptUrl(base, name) {
  */
 const loaded = new Map()
 
+/**
+ * The base the page's build came from.
+ *
+ * CKEditor refuses a second core on a page. So a page keeps the build it has,
+ * and a new base is used from the next page load.
+ */
+let pageBase = null
+
 /** Forget every script fetched so far. For tests. */
 export function resetLoader() {
   loaded.clear()
+  pageBase = null
 }
 
 /**
@@ -226,16 +235,25 @@ export async function loadCkeditor({
 } = {}) {
   if (!document) throw new Error('CKEditor needs a document to load into.')
   if (!base) throw new Error('No base URL to load CKEditor from.')
-  await loadScript(scriptUrl(base, CORE), { document, timeout })
+  const from = pageBase || base
+  pageBase = from
+  const core = scriptUrl(from, CORE)
+  try {
+    await loadScript(core, { document, timeout })
+  } catch (error) {
+    // One that failed ran nothing. One that timed out may still arrive.
+    if (!loaded.has(core)) pageBase = null
+    throw error
+  }
   await Promise.all(
     packages.map((name) =>
-      loadScript(scriptUrl(base, name), { document, timeout })
+      loadScript(scriptUrl(from, name), { document, timeout })
     )
   )
   const namespace = (window || {}).CKEditor5
   if (!namespace)
     throw new Error(
-      `The scripts under ${base} loaded but defined no CKEditor5 namespace.`
+      `The scripts under ${from} loaded but defined no CKEditor5 namespace.`
     )
   return namespace
 }

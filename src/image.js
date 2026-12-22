@@ -38,14 +38,18 @@ import { withoutTrailingSlash } from './url'
  * keeps is its own path.
  */
 export async function uploadImage(file, options) {
-  const { backendUrl, resourceType, field, endpoint, request, hold } =
+  const { backendUrl, resourceType, field, endpoint, request, hold, signal } =
     options || {}
+  const checkWanted = () => {
+    if (signal && signal.aborted) throw new Error('The upload was called off.')
+  }
 
   // What the editor shows when the bytes cannot be sent: the file itself, read
   // in the browser, held with the change instead of refused. Editing works
   // before sign-in and on a static build with no backend.
   const held = async () => {
     const dataUrl = await readAsDataUrl(file)
+    checkWanted()
     if (typeof hold === 'function') hold(file, dataUrl)
     return { default: dataUrl, held: true }
   }
@@ -58,15 +62,18 @@ export async function uploadImage(file, options) {
     response = await request.post(
       uploadUrl(resourceType, field, endpoint),
       file,
-      { headers: uploadHeaders(file.name) }
+      { headers: uploadHeaders(file.name), ...(signal && { signal }) }
     )
   } catch (error) {
+    checkWanted()
     // No usable session: the site has no druxt-auth, or nobody is signed in.
     // Hold, the same as having no backend, rather than fail the insertion.
     const status = ((error || {}).response || {}).status
     if (status === 401 || status === 403) return held()
     throw new Error(uploadReason(error))
   }
+
+  checkWanted()
 
   const data = (response.data || {}).data || {}
   const url =
@@ -138,15 +145,23 @@ export function imageUploadAdapter(options) {
     }
 
     init() {
-      this.editor.plugins.get('FileRepository').createUploadAdapter = (
-        loader
-      ) => ({
-        async upload() {
-          return uploadImage(await loader.file, current())
-        },
-        // Nothing to call off: the request is already in flight or it is not.
-        abort() {},
-      })
+      const { plugins } = this.editor
+      // The image plugins bring this one, and a site can leave them all out.
+      if (!plugins.has('FileRepository')) return
+      plugins.get('FileRepository').createUploadAdapter = (loader) => {
+        const controller = new AbortController()
+        const { signal } = controller
+        return {
+          async upload() {
+            return uploadImage(await loader.file, { ...current(), signal })
+          },
+          // The author took the image out. Axios before 0.22 lets the request
+          // finish, and its answer is dropped.
+          abort() {
+            controller.abort()
+          },
+        }
+      }
     }
 
     afterInit() {

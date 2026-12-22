@@ -37,6 +37,7 @@ function fakeReader({
 function fakeEditor({
   registered = ['imageBlock', 'imageInline'],
   uploads = true,
+  files = true,
 } = {}) {
   const extended = []
   const upcasts = []
@@ -63,7 +64,9 @@ function fakeEditor({
       }),
     },
     plugins: {
-      has: (name) => uploads && name === 'ImageUploadEditing',
+      has: (name) =>
+        (uploads && name === 'ImageUploadEditing') ||
+        (files && name === 'FileRepository'),
       get: (name) => {
         if (name === 'FileRepository') {
           return {
@@ -392,6 +395,41 @@ test('the upload adapter hands the file to uploadImage with the options', async 
   const result = await instance.upload()
   assert.equal(result.held, true)
   assert.equal(instance.abort(), undefined)
+})
+
+test('an upload the author called off is not held, and does not finish', async () => {
+  globalThis.FileReader = fakeReader()
+  const { editor, adapter } = fakeEditor()
+  const held = []
+  let refuse
+  let sent
+  const Plugin = imageUploadAdapter({
+    field: 'field_image',
+    hold: (...args) => held.push(args),
+    request: {
+      post: (url, body, config) => {
+        sent = config
+        return new Promise((resolve, reject) => (refuse = reject))
+      },
+    },
+  })
+  new Plugin(editor).init()
+  const instance = adapter()({ file: Promise.resolve({ name: 'a.png' }) })
+  const upload = instance.upload()
+  await Promise.resolve()
+  await Promise.resolve()
+  instance.abort()
+  assert.equal(sent.signal.aborted, true)
+  refuse({ response: { status: 401 } })
+  await assert.rejects(upload, /called off/)
+  assert.deepEqual(held, [])
+})
+
+test('an editor with no file plugin has no upload adapter to set', () => {
+  const { editor, adapter } = fakeEditor({ files: false })
+  const Plugin = imageUploadAdapter({})
+  new Plugin(editor).init()
+  assert.equal(adapter(), null)
 })
 
 test('the upload adapter reads a function for its options at upload time', async () => {

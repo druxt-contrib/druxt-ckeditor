@@ -13,3 +13,6 @@ drush -y recipe:apply /var/www/html/web/core/recipes/page_content_type
 drush -y cache:rebuild
 drush -y pm:enable druxt
 drush role:perm:add anonymous 'access druxt resources'
+# The editor reads both of these, and neither is in the module's default list.
+drush php:eval '$config = \Drupal::configFactory()->getEditable("druxt.settings"); $resources = $config->get("resources") ?: []; foreach (["editor--editor", "filter_format--filter_format"] as $type) { if (!in_array($type, $resources, TRUE)) { $resources[] = $type; } } $config->set("resources", $resources)->save();'
+drush -y cache:rebuild

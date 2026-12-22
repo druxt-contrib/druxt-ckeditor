@@ -2,7 +2,7 @@ import assert from 'assert/strict'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { Readable } from 'stream'
+import { Readable, Writable } from 'stream'
 
 import {
   COPY_PATH,
@@ -167,6 +167,18 @@ test('a failed read is passed on rather than thrown', () => {
     })
   })
 })
+
+test('a client that goes away closes the file', () => {
+  const source = new Readable({ read() {} })
+  const handler = scriptMiddleware([{ name: 'link', source: '/x/link.js' }], {
+    read: () => source,
+  })
+  const res = new Writable({ write: (chunk, encoding, done) => done() })
+  res.setHeader = () => {}
+  handler({ url: '/link/link.js' }, res, () => assert.fail('passed on'))
+  res.destroy()
+  return new Promise((resolve) => source.on('close', resolve))
+}, 1000)
 
 test('the mount path is fixed', () => {
   assert.equal(COPY_PATH, '/ckeditor5')

@@ -17,7 +17,8 @@ export const DRUPAL_FILES = '/sites/default/files/'
 /**
  * Point markup at another copy of the same files.
  *
- * Only quoted attribute values starting with `from` are touched, so the same
+ * `from` is one prefix or several, and a URL is rewritten once. Only quoted
+ * attribute values starting with one are touched, so the same
  * path quoted in the text stays what the author wrote. An absolute
  * URL to somewhere else is somebody linking to another site's image, and
  * rewriting that would break it. Both quote styles, because what is in the
@@ -25,9 +26,16 @@ export const DRUPAL_FILES = '/sites/default/files/'
  * consistent about it.
  */
 export function rewriteFileUrls(html, { from, to } = {}) {
-  if (!html || !from || !to || from === to) return html
+  const prefixes = [from].flat().filter(Boolean)
+  if (!html || !prefixes.length || !to) return html
+  // Longest first, so of two that match, the more exact one is replaced.
+  const any = prefixes
+    .sort((a, b) => b.length - a.length)
+    .map((prefix) => prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('|')
+  const start = new RegExp(`(["'])(?:${any})`, 'g')
   return mapTags(String(html), (tag) =>
-    tag.split(`"${from}`).join(`"${to}`).split(`'${from}`).join(`'${to}`)
+    tag.replace(start, (match, quote) => quote + to)
   )
 }
 
@@ -70,8 +78,8 @@ export function storedFileUrls(
   { from = DRUPAL_FILES, to = null, backendUrl = null } = {}
 ) {
   const base = origin(backendUrl)
-  let out = html
-  if (base) out = rewriteFileUrls(out, { from: `${base}${from}`, to: from })
-  if (to) out = rewriteFileUrls(out, { from: to, to: from })
-  return out
+  return rewriteFileUrls(html, {
+    from: [base && `${base}${from}`, to],
+    to: from,
+  })
 }

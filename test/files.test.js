@@ -163,3 +163,20 @@ test('a quoted path in the text is not an attribute, and is left alone', () => {
     '<p>Use "https://backend.test/sites/default/files/a.png".</p><img src="/sites/default/files/a.png">'
   )
 })
+
+test('a copy served from under the backend folds back once', () => {
+  const options = {
+    to: 'https://backend.test/sites/default/files/copy/',
+    backendUrl: 'https://backend.test',
+  }
+  const html = '<img src="/sites/default/files/a.png">'
+  assert.equal(storedFileUrls(editorFileUrls(html, options), options), html)
+  // The other way round, where the shorter prefix is the site's copy.
+  assert.equal(
+    storedFileUrls(
+      '<img src="https://backend.test/sites/default/files/copy/a.png">',
+      { to: '/sites/default/files/copy/', backendUrl: 'https://backend.test' }
+    ),
+    '<img src="/sites/default/files/copy/a.png">'
+  )
+})

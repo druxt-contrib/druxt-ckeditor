@@ -130,6 +130,27 @@ test('the core build is awaited before the packages', async () => {
   )
 })
 
+test('a page keeps the build it has when the base changes', async () => {
+  // CKEditor refuses a second core, whatever address it came from.
+  const { document, scripts } = fakeDocument()
+  const options = { packages: ['a'], document, window: { CKEditor5: {} } }
+  await loadCkeditor({ ...options, base: '/one' })
+  await loadCkeditor({ ...options, base: '/two' })
+  assert.deepEqual(
+    scripts.map((script) => script.src),
+    ['/one/ckeditor5-dll/ckeditor5-dll.js', '/one/a/a.js']
+  )
+})
+
+test('a base whose core failed does not hold the page to it', async () => {
+  const { document } = fakeDocument({ fail: ['/one/'] })
+  const options = { packages: [], window: { CKEditor5: {} } }
+  await assert.rejects(loadCkeditor({ ...options, document, base: '/one' }))
+  const again = fakeDocument()
+  await loadCkeditor({ ...options, document: again.document, base: '/two' })
+  assert.equal(again.scripts[0].src, '/two/ckeditor5-dll/ckeditor5-dll.js')
+})
+
 test('the default package list is the one Drupal ships', async () => {
   const { document, scripts } = fakeDocument()
   await loadCkeditor({ base: '/x', document, window: { CKEditor5: {} } })
