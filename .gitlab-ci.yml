@@ -231,6 +231,39 @@ test:unit:
   # visible to a reviewer who was never going to open the job log.
   coverage: '/All files\s*\|\s*([\d.]+)/'
 
+# The same tests on the oldest Druxt release the peer ranges admit, so a range
+# can't claim a release the module no longer works with.
+test:unit:lowest:
+  extends: .node
+  stage: test
+  needs: []
+  script:
+    - specs=$(node scripts/lowest-peers.mjs)
+    - echo "Testing against $specs"
+    # shellcheck disable=SC2086
+    - npm install --no-save --no-audit --no-fund $specs
+    - npm test -- --runInBand
+
+test:pack:
+  extends: .node
+  stage: test
+  needs: []
+  script:
+    - section_start "build" "Building the module"
+    - npm run build
+    - section_end "build"
+    - section_start "pack" "Packing and installing the tarball"
+    # A published install runs the package's own scripts and reads its files
+    # allowlist; a file:/link install and the unit tests do neither, so this is
+    # the only job that proves the package a consumer downloads can install.
+    - npm pack
+    - mkdir -p "$CI_PROJECT_DIR/pack-check" && mv ./*.tgz "$CI_PROJECT_DIR/pack-check/pkg.tgz"
+    - cd "$CI_PROJECT_DIR/pack-check" && npm init -y > /dev/null
+    - npm install ./pkg.tgz --legacy-peer-deps --no-audit --no-fund
+    - test -f node_modules/@druxt-contrib/ckeditor/dist/index.ssr.js
+    - test -f node_modules/@druxt-contrib/ckeditor/templates/plugin.js
+    - section_end "pack"
+
 #
 # --- Example ---
 #
