@@ -15,6 +15,27 @@ test.describe('the example application', () => {
     expect(response.status()).toBe(200)
   })
 
+  test('renders the stored value in the textarea on the server', async ({
+    request,
+  }) => {
+    const html = await (await request.get('/')).text()
+    // The class is the only attribute: a `value` attribute shows nothing.
+    expect(html).toMatch(/<textarea class="[^"]*">[^<]*Hello from/)
+  })
+
+  test('what is typed as source comes out before source mode is left', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Source' }).click()
+    await page
+      .locator('.ck-source-editing-area textarea')
+      .fill('<p>Typed as source.</p>')
+    await expect(page.getByTestId('stored')).toHaveText(
+      '<p>Typed as source.</p>'
+    )
+  })
+
   test('mounts the editor from the configured toolbar', async ({ page }) => {
     await page.goto('/')
     const toolbar = page.locator('.ck-toolbar')

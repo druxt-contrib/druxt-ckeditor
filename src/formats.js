@@ -25,6 +25,9 @@ export const CAPTION_FILTER = 'filter_caption'
  *
  * Matched on `drupal_internal__format`, the machine name a field's value
  * carries, rather than on the resource id, which the field never mentions.
+ *
+ * Drupal keeps a filter that is switched off in the list, with `status: false`,
+ * when its settings are not the defaults. That one does not run.
  */
 export function filtersFromResources(resources, format) {
   if (!Array.isArray(resources) || !format) return null
@@ -33,7 +36,9 @@ export function filtersFromResources(resources, format) {
       ((resource || {}).attributes || {}).drupal_internal__format === format
   )
   if (!found) return null
-  return Object.keys((found.attributes || {}).filters || {})
+  return Object.entries((found.attributes || {}).filters || {})
+    .filter(([, filter]) => (filter || {}).status !== false)
+    .map(([name]) => name)
 }
 
 /**

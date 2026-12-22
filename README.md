@@ -15,11 +15,12 @@ site's authors already use, at the version the backend runs.
 npm install @druxt-contrib/ckeditor
 ```
 
-Then add it to `buildModules` in `nuxt.config.js`, next to `druxt`:
+Then add it to `modules` in `nuxt.config.js`:
 
 ```js
 export default {
-  buildModules: ['druxt', '@druxt-contrib/ckeditor'],
+  buildModules: ['druxt'],
+  modules: ['@druxt-contrib/ckeditor'],
   druxt: {
     baseUrl: 'https://drupal.example.com',
     ckeditor: {
@@ -29,7 +30,8 @@ export default {
 }
 ```
 
-The order of the two modules does not matter.
+It goes in `modules` because `nuxt start` skips `buildModules`, and the
+`copy` option serves the editor's scripts from there.
 
 ## Use
 
@@ -102,10 +104,10 @@ reachable from the browser.
    `<scripts>/<package>/<package>.js`. A CDN, or a copy of the backend's
    directory on the frontend's own host.
 3. **The site's own origin.** Set `copy`. The module serves the files at
-   `/ckeditor5` during `nuxt dev` and `nuxt start`, and copies them into the
-   output of `nuxt generate`, so a static site includes its own editor and
-   works with no backend at all. `copy: true` reads the application's
-   `node_modules`, so install the packages:
+   `/ckeditor5`, under `router.base`, during `nuxt dev` and `nuxt start`, and
+   copies them into the output of `nuxt generate`, so a static site includes
+   its own editor and works with no backend at all. `copy: true` reads the
+   application's `node_modules`, so install the packages:
 
    ```sh
    npm install ckeditor5 @ckeditor/ckeditor5-editor-classic @ckeditor/ckeditor5-essentials ...
@@ -117,7 +119,8 @@ reachable from the browser.
    already in Drupal's layout, resolved against the application's root, such
    as a backend checkout's `web/core/assets/vendor/ckeditor5`, and needs
    nothing installed. A package that cannot be found is a warning at build
-   time, naming the package, and the editor loads without it.
+   time, naming the package, and the field stays a textarea until the package
+   is there or is taken out of `packages`.
 
 ## What happens with no backend
 

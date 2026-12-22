@@ -1,12 +1,7 @@
 <template>
-  <div class="druxt-ckeditor">
+  <div class="druxt-ckeditor" @input="onInput">
     <div v-show="ready" ref="host" class="druxt-ckeditor__host" />
-    <textarea
-      v-if="!ready"
-      class="druxt-ckeditor__textarea"
-      :value="value"
-      @input="$emit('input', $event.target.value)"
-    />
+    <textarea v-if="!ready" v-model="text" class="druxt-ckeditor__textarea" />
   </div>
 </template>
 
@@ -46,7 +41,7 @@ export default {
     format: { type: String, default: 'basic_html' },
     /** Where an inserted image's bytes go: `{ resourceType, field }`. */
     upload: { type: Object, default: null },
-    /** The backend to upload to, when it is not the Druxt base URL. */
+    /** The backend serving content files, when it is not the Druxt base URL. */
     backendUrl: { type: String, default: null },
     /** An explicit toolbar, which wins over every lookup. */
     toolbar: { type: Array, default: null },
@@ -69,11 +64,24 @@ export default {
       return Boolean(this.editor)
     },
 
+    /**
+     * The textarea's value. `v-model` and not `:value`, because Vue renders a
+     * bound value on the server as an attribute, which a textarea ignores.
+     */
+    text: {
+      get() {
+        return this.value
+      },
+      set(value) {
+        this.$emit('input', value)
+      },
+    },
+
     plugin() {
       return this.$druxtCkeditor
     },
 
-    /** The backend for uploads and file paths: the prop, else the client's. */
+    /** The backend for file paths: the prop, else the client's. */
     backend() {
       return this.backendUrl || this.plugin.backendUrl()
     },
@@ -113,6 +121,7 @@ export default {
         backendUrl: this.backend,
         resourceType: (this.upload || {}).resourceType,
         field: (this.upload || {}).field,
+        endpoint: ((this.$druxt || {}).options || {}).endpoint,
         // The Druxt client's axios carries the signed-in bearer token and
         // refreshes it, once a site adds druxt-auth. Without a session the
         // request is unauthenticated and the image is held.
@@ -195,7 +204,22 @@ export default {
       this.liveFilters = await filtersFor(this.$store, this.format)
     },
 
+    /**
+     * What is typed while the source is shown.
+     *
+     * CKEditor puts the source into the model only when it is left, or when
+     * the data is asked for. An author who saves from source mode would lose
+     * the edit. Its own listener is on the textarea, so it has run by now.
+     */
+    onInput() {
+      const { editor } = this
+      if (!editor || !editor.plugins.has('SourceEditing')) return
+      if (!editor.plugins.get('SourceEditing').isSourceEditingMode) return
+      this.$emit('input', this.outOfEditor(editor.getData()))
+    },
+
     async create(namespace, items) {
+      const initial = this.value
       try {
         const editor = await namespace.editorClassic.ClassicEditor.create(
           this.$refs.host,
@@ -218,7 +242,7 @@ export default {
             // warns and a selected image offers nothing, alt text included.
             image: { toolbar: this.plugin.options.image.toolbar },
             ui: { viewportOffset: { top: this.viewportOffset } },
-            initialData: this.intoEditor(this.value),
+            initialData: this.intoEditor(initial),
           }
         )
         if (this.gone) {
@@ -227,6 +251,8 @@ export default {
           await editor.destroy().catch(() => {})
           return
         }
+        // The field was still a textarea while the editor was being created.
+        if (this.value !== initial) editor.setData(this.intoEditor(this.value))
         editor.model.document.on('change:data', () => {
           this.$emit('input', this.outOfEditor(editor.getData()))
         })

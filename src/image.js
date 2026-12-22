@@ -38,7 +38,8 @@ import { withoutTrailingSlash } from './url'
  * keeps is its own path.
  */
 export async function uploadImage(file, options) {
-  const { backendUrl, resourceType, field, request, hold } = options || {}
+  const { backendUrl, resourceType, field, endpoint, request, hold } =
+    options || {}
 
   // What the editor shows when the bytes cannot be sent: the file itself, read
   // in the browser, held with the change instead of refused. Editing works
@@ -54,9 +55,11 @@ export async function uploadImage(file, options) {
 
   let response
   try {
-    response = await request.post(uploadUrl(resourceType, field), file, {
-      headers: uploadHeaders(file.name),
-    })
+    response = await request.post(
+      uploadUrl(resourceType, field, endpoint),
+      file,
+      { headers: uploadHeaders(file.name) }
+    )
   } catch (error) {
     // No usable session: the site has no druxt-auth, or nobody is signed in.
     // Hold, the same as having no backend, rather than fail the insertion.
@@ -92,8 +95,8 @@ export function absolute(url, backendUrl) {
  *
  * Always loaded, whether or not anything can be uploaded, because this is about
  * reading and writing existing content rather than adding to it. Left out, an
- * author who opens an article loses its `data-entity-uuid` attributes simply by
- * saving, and nothing says so.
+ * author who opens an article loses its `data-entity-uuid` and `data-align`
+ * attributes simply by saving, and nothing says so.
  *
  * Captions are not done here. They are a shape difference rather than a missing
  * attribute, and `captions.js` translates them on the way in and out,
@@ -169,13 +172,15 @@ function allowEntityAttributes(editor) {
 
   for (const element of elements) {
     editor.model.schema.extend(element, {
-      allowAttributes: ['dataEntityType', 'dataEntityUuid'],
+      allowAttributes: ['dataEntityType', 'dataEntityUuid', 'dataAlign'],
     })
   }
 
   for (const [model, view] of [
     ['dataEntityType', 'data-entity-type'],
     ['dataEntityUuid', 'data-entity-uuid'],
+    // What Drupal's `filter_align` reads.
+    ['dataAlign', 'data-align'],
   ]) {
     editor.conversion.for('upcast').attributeToAttribute({ view, model })
     editor.conversion.for('downcast').add((dispatcher) =>

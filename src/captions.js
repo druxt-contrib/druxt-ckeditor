@@ -15,13 +15,10 @@
  */
 
 import { CAPTION_FILTER } from './formats'
+import { attribute, findTags } from './markup'
 
-/** Images and media that carry a caption, with the attribute in either quote. */
-const CAPTIONED =
-  /<(img|drupal-media)\b[^>]*\bdata-caption\s*=\s*("([^"]*)"|'([^']*)')[^>]*>/gi
-
-/** The attribute itself, so it can be taken back out of the tag. */
-const CAPTION_ATTRIBUTE = /\bdata-caption\s*=\s*("[^"]*"|'[^']*')/i
+/** What can carry a caption. */
+const CAPTIONED = ['img', 'drupal-media']
 
 /** One whitespace character, tested one at a time rather than as a run. */
 const WHITESPACE = /\s/
@@ -41,30 +38,44 @@ function whitespaceStart(text, index) {
   return start
 }
 
-/**
- * A tag with its caption attribute, and the space that separated it, removed.
- *
- * `CAPTIONED` matched this tag on the same attribute pattern, so the match
- * here is certain.
- */
-function withoutCaption(tag) {
-  const found = CAPTION_ATTRIBUTE.exec(tag)
-  const start = whitespaceStart(tag, found.index)
-  return tag.slice(0, start) + tag.slice(found.index + found[0].length)
+/** An attribute's value and the tag without it, or null and the same tag. */
+function takeAttribute(tag, name) {
+  const found = attribute(tag, name)
+  if (!found) return [null, tag]
+  const start = whitespaceStart(tag, found.start)
+  return [found.value, tag.slice(0, start) + tag.slice(found.end)]
 }
 
 /**
- * The same image tag carrying a caption attribute.
+ * The same image tag carrying the figure's class and style, and the caption.
  *
- * The tag ends in `>`, because that is how it was matched. A self-closing
- * slash and the whitespace in front of it are dropped: Drupal stores the tag
- * the way its own filter writes it.
+ * The tag ends in `>`, because that is how it was found. A self-closing slash
+ * and the whitespace in front of it are dropped: Drupal stores the tag the way
+ * its own filter writes it.
+ *
+ * The class goes on the image because Drupal's `filter_caption` moves it to
+ * the figure it builds. Dropping it instead would lose the image's style.
  */
-function withCaption(tag, text) {
-  const close = tag[tag.length - 2] === '/' ? tag.length - 2 : tag.length - 1
-  const start = whitespaceStart(tag, close)
-  return `${tag.slice(0, start)} data-caption="${encodeAttribute(text)}">`
+function withCaption(tag, figure, text) {
+  const [imageStyle, bare] = takeAttribute(tag, 'style')
+  const classes = ((attribute(figure, 'class') || {}).value || '')
+    .split(WHITESPACE)
+    .filter((name) => name && name !== 'image')
+    .join(' ')
+  const style =
+    ((attribute(figure, 'style') || {}).value || '') + (imageStyle || '')
+  const close =
+    bare[bare.length - 2] === '/' ? bare.length - 2 : bare.length - 1
+  return [
+    bare.slice(0, whitespaceStart(bare, close)),
+    classes && ` class="${classes}"`,
+    style && ` style="${style}"`,
+    ` data-caption="${encodeAttribute(text)}">`,
+  ].join('')
 }
+
+/** The named references `encodeAttribute` writes. */
+const NAMED = { lt: '<', gt: '>', quot: '"', amp: '&' }
 
 /**
  * An attribute value back into the markup it stands for.
@@ -80,22 +91,19 @@ function withCaption(tag, text) {
  * on every keystroke that it had changed and pushed itself into the editor
  * again.
  *
- * `&amp;` is decoded last, so a literal `&amp;lt;` stays the text it is.
+ * One pass, so what a reference decodes to is not decoded again: a literal
+ * `&amp;lt;` stays the text it is.
  */
 export function decodeAttribute(value) {
-  return String(value || '')
-    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, code) =>
-      String.fromCodePoint(parseInt(code, 16))
-    )
-    .split('&lt;')
-    .join('<')
-    .split('&gt;')
-    .join('>')
-    .split('&quot;')
-    .join('"')
-    .split('&amp;')
-    .join('&')
+  return String(value || '').replace(
+    /&(?:#(\d+)|#x([0-9a-f]+)|(lt|gt|quot|amp));/gi,
+    (reference, decimal, hex, name) => {
+      if (name) return NAMED[name.toLowerCase()]
+      const code = decimal ? Number(decimal) : parseInt(hex, 16)
+      // Past the last character there is nothing to decode to.
+      return code <= 0x10ffff ? String.fromCodePoint(code) : reference
+    }
+  )
 }
 
 /**
@@ -112,23 +120,103 @@ export function decodeAttribute(value) {
  * A pair of string transforms either side of the editor does the same job in a
  * place that can be tested without starting one, which is how the file URLs are
  * already handled.
+ *
+ * A link around nothing but the image moves inside the figure with it, which
+ * is where CKEditor reads one. Left outside, the link ends up in the caption.
  */
 export function toEditorCaptions(html) {
   if (!html || !String(html).includes('data-caption')) return html
 
-  return String(html).replace(
-    CAPTIONED,
-    (tag, _name, _quoted, double, single) => {
-      const caption = double !== undefined ? double : single || ''
-      const stripped = withoutCaption(tag)
-      return `<figure class="image">${stripped}<figcaption>${decodeAttribute(caption)}</figcaption></figure>`
+  const text = String(html)
+  const tags = findTags(text)
+  let out = ''
+  let at = 0
+  tags.forEach((tag, i) => {
+    if (tag.close || !CAPTIONED.includes(tag.name)) return
+    let [caption, stripped] = takeAttribute(tag.text, 'data-caption')
+    if (caption === null) return
+
+    let { start, end } = tag
+    let [classes, style] = [null, null]
+    if (tag.name === 'img') {
+      ;[classes, stripped] = takeAttribute(stripped, 'class')
+      ;[style, stripped] = takeAttribute(stripped, 'style')
     }
+    if (isLinked(text, tags, i)) {
+      start = tags[i - 1].start
+      end = tags[i + 1].end
+      stripped = tags[i - 1].text + stripped + tags[i + 1].text
+    }
+    const open = `<figure class="${['image', classes].filter(Boolean).join(' ')}"${style ? ` style="${style}"` : ''}>`
+    out += `${text.slice(at, start)}${open}${stripped}<figcaption>${decodeAttribute(caption)}</figcaption></figure>`
+    at = end
+  })
+  return out + text.slice(at)
+}
+
+/** Whether there is nothing but whitespace between two tags. */
+function touching(text, before, after) {
+  return Boolean(before && after) && !text.slice(before.end, after.start).trim()
+}
+
+/** Whether the tag at `i` is all that its link contains. */
+function isLinked(text, tags, i) {
+  const [before, tag, after] = [tags[i - 1], tags[i], tags[i + 1]]
+  return (
+    touching(text, before, tag) &&
+    touching(text, tag, after) &&
+    before.name === 'a' &&
+    !before.close &&
+    after.name === 'a' &&
+    after.close
   )
 }
 
-/** A figure CKEditor built, back to the attribute Drupal stores. */
-const EDITOR_FIGURE =
-  /<figure\b[^>]*\bclass\s*=\s*["'][^"']*\bimage\b[^"']*["'][^>]*>\s*(?<img><img\b[^>]*>)\s*<figcaption[^>]*>(?<caption>[\s\S]*?)<\/figcaption>\s*<\/figure>/gi
+/**
+ * The captioned figure that opens at `i`, or null when it is not one.
+ *
+ * CKEditor writes the image, or a link around it, then the caption, and
+ * nothing else.
+ */
+function captionedFigure(text, tags, i) {
+  const figure = tags[i]
+  if (figure.name !== 'figure' || figure.close) return null
+  const classes = (attribute(figure.text, 'class') || {}).value || ''
+  if (!classes.split(WHITESPACE).includes('image')) return null
+
+  let last = figure
+  let next = i + 1
+  const take = (name, close) => {
+    const tag = tags[next]
+    if (!tag || tag.name !== name || tag.close !== close) return null
+    if (!touching(text, last, tag)) return null
+    next += 1
+    last = tag
+    return tag
+  }
+  const link = take('a', false)
+  const img = take('img', false)
+  const unlink = link && take('a', true)
+  const open = img && (!link || unlink) && take('figcaption', false)
+  if (!open) return null
+
+  // The caption's own tags, up to its end. A figure's end first means the
+  // caption was never closed.
+  while (tags[next] && !['figcaption', 'figure'].includes(tags[next].name))
+    next += 1
+  const close = tags[next]
+  const end = tags[next + 1]
+  if (!close || close.name !== 'figcaption' || !close.close) return null
+  if (!touching(text, close, end) || end.name !== 'figure' || !end.close)
+    return null
+  return {
+    img: img.text,
+    link: link ? link.text : '',
+    unlink: link ? unlink.text : '',
+    caption: text.slice(open.end, close.start).trim(),
+    end: end.end,
+  }
+}
 
 /**
  * The reverse, for anything on its way back out of the editor.
@@ -139,12 +227,18 @@ const EDITOR_FIGURE =
 export function fromEditorCaptions(html) {
   if (!html || !String(html).includes('<figcaption')) return html
 
-  return String(html).replace(EDITOR_FIGURE, (figure, ...args) => {
-    const { img, caption } = args[args.length - 1]
-    const text = String(caption).trim()
-    if (!text) return figure
-    return withCaption(img, text)
+  const text = String(html)
+  const tags = findTags(text)
+  let out = ''
+  let at = 0
+  tags.forEach((tag, i) => {
+    const found = captionedFigure(text, tags, i)
+    if (!found || !found.caption) return
+    const image = withCaption(found.img, tag.text, found.caption)
+    out += text.slice(at, tag.start) + found.link + image + found.unlink
+    at = found.end
   })
+  return out + text.slice(at)
 }
 
 /** The inverse of `decodeAttribute`, for putting markup back into an attribute. */

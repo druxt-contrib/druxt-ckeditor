@@ -16,12 +16,13 @@
  * Where the bytes go: the field's own route, not the file collection.
  *
  * Relative, so it goes through the Druxt client's axios against its backend
- * base, which is the origin the signed-in token belongs to.
+ * base, which is the origin the signed-in token belongs to. `endpoint` is that
+ * client's own JSON:API path.
  */
-export function uploadUrl(resourceType, field) {
+export function uploadUrl(resourceType, field, endpoint = '/jsonapi') {
   const [entityType, bundle] = String(resourceType).split('--')
   const path = bundle ? `${entityType}/${bundle}` : entityType
-  return `/jsonapi/${path}/${field}`
+  return `${endpoint}/${path}/${field}`
 }
 
 /**
@@ -41,11 +42,24 @@ export function safeFilename(name) {
   return cleaned || 'upload'
 }
 
+/**
+ * A header value a browser will send: the UTF-8 bytes, one character each.
+ *
+ * `setRequestHeader` throws on a character above U+00FF, and Drupal answers
+ * 400 to the `filename*` form that would encode one. Drupal reads the header
+ * as UTF-8, so the bytes arrive as the name.
+ */
+function headerBytes(value) {
+  return encodeURIComponent(value).replace(/%([0-9A-F]{2})/g, (_, hex) =>
+    String.fromCharCode(parseInt(hex, 16))
+  )
+}
+
 export function uploadHeaders(filename) {
   return {
     // Not the JSON:API media type: this request is the bytes themselves.
     'Content-Type': 'application/octet-stream',
-    'Content-Disposition': `file; filename="${safeFilename(filename)}"`,
+    'Content-Disposition': `file; filename="${headerBytes(safeFilename(filename))}"`,
     Accept: 'application/vnd.api+json',
   }
 }

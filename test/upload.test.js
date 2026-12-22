@@ -39,3 +39,21 @@ test('a filename cannot break out of its header', () => {
   // Stripped to nothing after cleaning still falls back.
   assert.equal(safeFilename('/'), 'upload')
 })
+
+test('a filename outside Latin-1 is sent as its UTF-8 bytes', () => {
+  // A browser refuses a header character above U+00FF, and Drupal refuses the
+  // `filename*` form. The bytes, one character each, are what is left.
+  const header = uploadHeaders('写真 é.png')['Content-Disposition']
+  assert.ok([...header].every((char) => char.charCodeAt(0) <= 0xff))
+  assert.equal(
+    Buffer.from(header, 'latin1').toString('utf8'),
+    'file; filename="写真 é.png"'
+  )
+})
+
+test("the route is under the Druxt client's own endpoint", () => {
+  assert.equal(
+    uploadUrl('node--article', 'field_image', '/api'),
+    '/api/node/article/field_image'
+  )
+})

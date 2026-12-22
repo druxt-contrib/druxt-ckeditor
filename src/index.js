@@ -18,6 +18,7 @@ import {
 } from './copy'
 import { DRUPAL_FILES } from './files'
 import { DEFAULT_PACKAGES } from './loader'
+import { withoutTrailingSlash } from './url'
 
 export * from './captions'
 export * from './files'
@@ -69,8 +70,12 @@ export function resolveOptions(moduleOptions = {}, nuxtOptions = {}) {
   }
   // The same copy-to-scripts default lives in plugin.js `scripts()`, for a
   // plugin built directly from options this function did not merge. Keep the
-  // two in step.
-  if (options.copy && !options.scripts) options.scripts = COPY_PATH
+  // two in step. Nuxt serves the middleware under the router base, so the
+  // browser has to ask for it there.
+  if (options.copy && !options.scripts) {
+    const { base = '/' } = nuxtOptions.router || {}
+    options.scripts = withoutTrailingSlash(base) + COPY_PATH
+  }
   return options
 }
 

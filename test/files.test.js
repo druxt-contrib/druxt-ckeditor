@@ -154,3 +154,12 @@ test('a link to another site is not touched', () => {
     html
   )
 })
+
+test('a quoted path in the text is not an attribute, and is left alone', () => {
+  const html =
+    '<p>Use "https://backend.test/sites/default/files/a.png".</p><img src="https://backend.test/sites/default/files/a.png">'
+  assert.equal(
+    storedFileUrls(html, { backendUrl: 'https://backend.test' }),
+    '<p>Use "https://backend.test/sites/default/files/a.png".</p><img src="/sites/default/files/a.png">'
+  )
+})

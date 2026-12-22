@@ -62,6 +62,13 @@ describe('resolveOptions', () => {
     ).toBe(2)
   })
 
+  test('the served path includes the router base, as the middleware does', () => {
+    const scripts = (base) =>
+      resolveOptions({ copy: true }, { router: { base } }).scripts
+    expect(scripts('/admin/')).toBe('/admin/ckeditor5')
+    expect(scripts('/')).toBe('/ckeditor5')
+  })
+
   test('copy sets scripts to the served path unless scripts is set', () => {
     expect(resolveOptions({ copy: true }).scripts).toBe('/ckeditor5')
     expect(

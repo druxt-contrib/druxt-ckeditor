@@ -33,6 +33,7 @@ function fakeEditor(config) {
   const listeners = {}
   let data = config.initialData
   return {
+    plugins: { has: () => false },
     getData: () => data,
     setData: (next) => {
       data = next
@@ -194,6 +195,45 @@ describe('DruxtCkeditor', () => {
     expect(setData).toHaveBeenCalledWith('<p>Other</p>')
     wrapper.destroy()
     expect(editor.destroy).toHaveBeenCalled()
+  })
+
+  test('a value set while the editor is being created is not lost', async () => {
+    const namespace = fakeNamespace([])
+    let editor
+    let resolveCreate
+    namespace.editorClassic.ClassicEditor.create = jest.fn((host, config) => {
+      editor = fakeEditor(config)
+      return new Promise((resolve) => {
+        resolveCreate = () => resolve(editor)
+      })
+    })
+    loader.loadCkeditor.mockResolvedValue(namespace)
+    const wrapper = mountEditor({ store: storeWith() })
+    await flush()
+    await flush()
+    await wrapper.setProps({ value: '<p>Newer</p>' })
+    resolveCreate()
+    await flush()
+    expect(editor.getData()).toBe('<p>Newer</p>')
+    expect(wrapper.emitted('input')).toBeUndefined()
+  })
+
+  test('what is typed in source mode is emitted before the author leaves it', async () => {
+    const created = []
+    loader.loadCkeditor.mockResolvedValue(fakeNamespace(created))
+    const wrapper = mountEditor({ store: storeWith() })
+    await flush()
+    await flush()
+    const { editor } = created[0]
+    const source = { isSourceEditingMode: false }
+    editor.plugins = { has: () => true, get: () => source }
+    // Outside source mode the model's own change event answers.
+    await wrapper.trigger('input')
+    expect(wrapper.emitted('input')).toBeUndefined()
+    source.isSourceEditingMode = true
+    editor.setData('<p>From source</p>')
+    await wrapper.trigger('input')
+    expect(wrapper.emitted('input')).toEqual([['<p>From source</p>']])
   })
 
   test('an editor created after the component was destroyed is destroyed too', async () => {

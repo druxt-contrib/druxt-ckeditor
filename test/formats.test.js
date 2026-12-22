@@ -90,3 +90,17 @@ test('CAPTION_FILTER names the filter that renders the figure', () => {
     CAPTION_FILTER,
   ])
 })
+
+test('a filter that is switched off does not run', () => {
+  // Drupal keeps a disabled filter in the configuration when its settings are
+  // not the defaults.
+  const resources = [
+    format('basic_html', {
+      filter_caption: { status: false },
+      filter_html: { status: true },
+    }),
+  ]
+  assert.deepEqual(filtersFromResources(resources, 'basic_html'), [
+    'filter_html',
+  ])
+})

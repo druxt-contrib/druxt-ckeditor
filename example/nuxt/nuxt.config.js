@@ -25,7 +25,9 @@ const baseUrl =
   'http://druxt-ckeditor.ddev.site'
 
 export default {
-  buildModules: ['druxt', '@druxt-contrib/ckeditor'],
+  buildModules: ['druxt'],
+  // Not buildModules: `nuxt start` skips those, and `copy` serves the scripts.
+  modules: ['@druxt-contrib/ckeditor'],
   druxt: {
     baseUrl,
     ckeditor: {

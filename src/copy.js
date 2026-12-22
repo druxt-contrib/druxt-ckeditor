@@ -56,7 +56,7 @@ export function presentSources(sources, { exists, warn = console.warn }) {
     const found = Boolean(source) && exists(source)
     if (!found)
       warn(
-        `[druxt-ckeditor] No build found for "${name}"; the editor loads without it.`
+        `[druxt-ckeditor] No build found for "${name}"; the field stays a textarea without it.`
       )
     return found
   })

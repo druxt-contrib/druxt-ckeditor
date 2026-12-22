@@ -8,6 +8,7 @@
  * be what Drupal stores. Pure, so the rewriting is testable without an editor.
  */
 
+import { mapTags } from './markup'
 import { withoutTrailingSlash } from './url'
 
 /** Where Drupal serves public files from. */
@@ -16,7 +17,8 @@ export const DRUPAL_FILES = '/sites/default/files/'
 /**
  * Point markup at another copy of the same files.
  *
- * Only quoted attribute values starting with `from` are touched. An absolute
+ * Only quoted attribute values starting with `from` are touched, so the same
+ * path quoted in the text stays what the author wrote. An absolute
  * URL to somewhere else is somebody linking to another site's image, and
  * rewriting that would break it. Both quote styles, because what is in the
  * field is whatever the editor wrote, and Drupal's own filters are not
@@ -24,11 +26,9 @@ export const DRUPAL_FILES = '/sites/default/files/'
  */
 export function rewriteFileUrls(html, { from, to } = {}) {
   if (!html || !from || !to || from === to) return html
-  return String(html)
-    .split(`"${from}`)
-    .join(`"${to}`)
-    .split(`'${from}`)
-    .join(`'${to}`)
+  return mapTags(String(html), (tag) =>
+    tag.split(`"${from}`).join(`"${to}`).split(`'${from}`).join(`'${to}`)
+  )
 }
 
 /** Whether a path is one of Drupal's public files. */

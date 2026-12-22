@@ -313,15 +313,17 @@ test('the compatibility plugin lets both image elements carry entity attributes'
     ['imageBlock', 'imageInline']
   )
   assert.deepEqual(extended[0][1], {
-    allowAttributes: ['dataEntityType', 'dataEntityUuid'],
+    allowAttributes: ['dataEntityType', 'dataEntityUuid', 'dataAlign'],
   })
   assert.deepEqual(upcasts, [
     ['upcast', { view: 'data-entity-type', model: 'dataEntityType' }],
     ['upcast', { view: 'data-entity-uuid', model: 'dataEntityUuid' }],
+    ['upcast', { view: 'data-align', model: 'dataAlign' }],
   ])
   assert.deepEqual(Object.keys(downcasts), [
     'attribute:dataEntityType',
     'attribute:dataEntityUuid',
+    'attribute:dataAlign',
   ])
 })
 

@@ -89,3 +89,82 @@ test('a caption attribute separated by more than one space is removed with them'
     '<figure class="image"><img src="/a.png"><figcaption>Hi</figcaption></figure>'
   )
 })
+
+test('a bracket inside another attribute does not hide the caption', () => {
+  const stored = '<img alt="a > b" src="/a.png" data-caption="Hi">'
+  const editor =
+    '<figure class="image"><img alt="a > b" src="/a.png"><figcaption>Hi</figcaption></figure>'
+  assert.equal(toEditorCaptions(stored), editor)
+  assert.equal(fromEditorCaptions(editor), stored)
+})
+
+test('a reference is decoded once, whatever it decodes to', () => {
+  assert.equal(
+    decodeAttribute('&#38;lt;em&#38;gt;word&#38;lt;/em&#38;gt;'),
+    '&lt;em&gt;word&lt;/em&gt;'
+  )
+  // Not a character: String.fromCodePoint would throw on it.
+  assert.equal(decodeAttribute('&#9999999999;'), '&#9999999999;')
+})
+
+test('a linked image keeps its link around the image, not in the caption', () => {
+  // The order CKEditor reads and writes: the link sits inside the figure.
+  const stored = '<a href="/x"><img src="/a.png" data-caption="Hi"></a>'
+  const editor =
+    '<figure class="image"><a href="/x"><img src="/a.png"></a><figcaption>Hi</figcaption></figure>'
+  assert.equal(toEditorCaptions(stored), editor)
+  assert.equal(fromEditorCaptions(editor), stored)
+})
+
+test('a link around more than the image is left where it is', () => {
+  assert.equal(
+    toEditorCaptions('<a href="/x">See <img data-caption="Hi"></a>'),
+    '<a href="/x">See <figure class="image"><img><figcaption>Hi</figcaption></figure></a>'
+  )
+})
+
+test("a captioned image's style and size survive the attribute", () => {
+  // Drupal's filter_caption moves the image's class to the figure it builds,
+  // so the class on the image is where a figure's class is stored.
+  const stored =
+    '<img src="/a.png" class="image-style-side image_resized" style="width:50%;" data-caption="Hi">'
+  const editor =
+    '<figure class="image image-style-side image_resized" style="width:50%;"><img src="/a.png"><figcaption>Hi</figcaption></figure>'
+  assert.equal(toEditorCaptions(stored), editor)
+  assert.equal(fromEditorCaptions(editor), stored)
+})
+
+test("the image's own style is kept beside the figure's", () => {
+  assert.equal(
+    fromEditorCaptions(
+      '<figure class="image image_resized" style="width:50%;"><img style="aspect-ratio:2/1;" src="/a.png"><figcaption>Hi</figcaption></figure>'
+    ),
+    '<img src="/a.png" class="image_resized" style="width:50%;aspect-ratio:2/1;" data-caption="Hi">'
+  )
+})
+
+test('a figure the editor did not build is left alone', () => {
+  for (const html of [
+    '<figure class="table"><table></table><figcaption>T</figcaption></figure>',
+    '<figure class="image"><p>x</p><figcaption>T</figcaption></figure>',
+    '<figure class="image"><img> text <figcaption>T</figcaption></figure>',
+    '<figure class="image"><a href="/x"><img><figcaption>T</figcaption></figure>',
+    '<figure class="image"><img><figcaption>T</figure>',
+    '<figure><img><figcaption>T</figcaption></figure>',
+    '<figure class="image"><img></figure><figcaption>T',
+  ])
+    assert.equal(fromEditorCaptions(html), html)
+})
+
+test('a quote inside a class or a style does not end the attribute', () => {
+  const stored = `<img src="a.png" class='x" onload="y' style='font-family:"A B"' data-caption="c">`
+  const editor = toEditorCaptions(stored)
+  assert.equal(
+    editor,
+    '<figure class="image x&quot; onload=&quot;y" style="font-family:&quot;A B&quot;"><img src="a.png"><figcaption>c</figcaption></figure>'
+  )
+  assert.equal(
+    fromEditorCaptions(editor),
+    '<img src="a.png" class="x&quot; onload=&quot;y" style="font-family:&quot;A B&quot;" data-caption="c">'
+  )
+})

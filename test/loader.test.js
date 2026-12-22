@@ -62,8 +62,7 @@ test('a script is requested once for the life of the page', async () => {
   const { document, scripts } = fakeDocument()
   const first = loadScript('/a/a.js', { document })
   const second = loadScript('/a/a.js', { document })
-  assert.equal(first, second)
-  await first
+  await Promise.all([first, second])
   assert.equal(scripts.length, 1)
   assert.equal(scripts[0].async, false)
 })
@@ -82,6 +81,20 @@ test('a script that never settles times out', async () => {
     loadScript('/slow/slow.js', { document, timeout: 5 }),
     /Timed out loading \/slow\/slow.js/
   )
+})
+
+test('a script that timed out is waited for again, not fetched twice', async () => {
+  // The element cannot be called back once the browser is fetching it. A
+  // second one would run the same DLL twice, which CKEditor refuses.
+  const { document, scripts } = fakeDocument({ hang: ['slow'] })
+  await assert.rejects(
+    loadScript('/slow/slow.js', { document, timeout: 5 }),
+    /Timed out/
+  )
+  const again = loadScript('/slow/slow.js', { document, timeout: 1000 })
+  assert.equal(scripts.length, 1)
+  scripts[0].onload()
+  await again
 })
 
 test('a failed script can be tried again', async () => {
@@ -203,4 +216,9 @@ test('the supported buttons are the keys of the plugin map', () => {
   assert.ok(SUPPORTED_BUTTONS.includes('uploadImage'))
   assert.ok(SUPPORTED_BUTTONS.includes('sourceEditing'))
   assert.ok(!SUPPORTED_BUTTONS.includes('|'))
+})
+
+test('a link around an image is understood', () => {
+  const LinkImage = class {}
+  assert.deepEqual(editorPlugins({ link: { LinkImage } }), [LinkImage])
 })

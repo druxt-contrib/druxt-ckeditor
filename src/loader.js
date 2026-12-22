@@ -82,6 +82,7 @@ const PLUGINS = [
   'basicStyles.Superscript',
   'removeFormat.RemoveFormat',
   'link.Link',
+  'link.LinkImage',
   'list.List',
   'blockQuote.BlockQuote',
   'table.Table',
@@ -168,33 +169,34 @@ export function resetLoader() {
  * and an editor should not wait that long to fall back.
  *
  * A failure is not remembered, so a later editor on the same page tries again.
+ * A timeout is not a failure to load: the browser still has the script, and
+ * runs it when it arrives. So a later editor waits for that one, because a
+ * second element would run the same DLL twice.
  */
 export function loadScript(src, { document, timeout = 15000 } = {}) {
-  if (loaded.has(src)) return loaded.get(src)
-  const promise = new Promise((resolve, reject) => {
-    const script = document.createElement('script')
-    let timer = null
-    const settle = (done) => () => {
-      if (timer) clearTimeout(timer)
-      script.onload = null
-      script.onerror = null
-      done()
-    }
-    script.src = src
-    script.async = false
-    script.onload = settle(resolve)
-    script.onerror = settle(() => reject(new Error(`Could not load ${src}`)))
-    if (timeout > 0) {
-      timer = setTimeout(
-        settle(() => reject(new Error(`Timed out loading ${src}`))),
-        timeout
-      )
-    }
-    document.head.appendChild(script)
+  if (!loaded.has(src)) {
+    const script = new Promise((resolve, reject) => {
+      const element = document.createElement('script')
+      element.src = src
+      element.async = false
+      element.onload = resolve
+      element.onerror = () => reject(new Error(`Could not load ${src}`))
+      document.head.appendChild(element)
+    })
+    script.catch(() => loaded.delete(src))
+    loaded.set(src, script)
+  }
+  const script = loaded.get(src)
+  if (!(timeout > 0)) return script
+
+  let timer
+  const expired = new Promise((resolve, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`Timed out loading ${src}`)),
+      timeout
+    )
   })
-  promise.catch(() => loaded.delete(src))
-  loaded.set(src, promise)
-  return promise
+  return Promise.race([script, expired]).finally(() => clearTimeout(timer))
 }
 
 /**
