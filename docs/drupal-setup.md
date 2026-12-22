@@ -91,10 +91,14 @@ expired.
 `druxt-auth` is not a dependency of this module, and the authentication is
 picked up at runtime where it is present.
 
+JSON:API is read-only on a new Drupal site, and answers an upload with 405.
+At `/admin/config/services/jsonapi`, accept all create, read, update and
+delete operations.
+
 Give the role that uploads whatever permission the field needs, which is
 ordinarily `create` on the bundle plus access to the field.
 
-Without a session, or where the field refuses the request, the image is held
+Without a session, or where Drupal answers 401 or 403, the image is held
 as a data URL and reported through the component's `hold` event. The editor
 keeps editing, so nothing a reader typed is lost, and the site decides what to
 do with the held file.

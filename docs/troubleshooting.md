@@ -37,10 +37,13 @@ failed stays a textarea rather than recovering on its own. Re-rendering it is
 the way back.
 
 **`copy` with a warning naming a package** means that package was not found
-in the application's `node_modules` at build time. The editor loads without
-it, so the symptom is a missing button rather than a missing editor. Install
-`@ckeditor/ckeditor5-<package>` at the version the backend's Drupal includes,
-which `core/core.libraries.yml` on the backend names.
+in the application's `node_modules` at build time. The browser still asks for
+it, so the field stays a textarea. Install `@ckeditor/ckeditor5-<package>` at
+the version the backend's Drupal includes, which `core/core.libraries.yml` on
+the backend names, or take the package out of `packages`.
+
+**`copy` works in `nuxt dev` and answers 404 in `nuxt start`** when the module
+is in `buildModules`, which `nuxt start` skips. List it in `modules`.
 
 ## The editor works and the markup is wrong
 
