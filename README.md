@@ -63,6 +63,9 @@ Props:
 | `filters`        | `null`       | The filters the format runs, which wins over every lookup               |
 | `viewportOffset` | `0`          | How far down the page the editor treats as the top, for a pinned header |
 
+CKEditor fixes its toolbar when it starts. If `format` can change on the page, add
+`:key="format"` to get the toolbar of the new format.
+
 ## Options
 
 Under `druxt.ckeditor` in `nuxt.config.js`:

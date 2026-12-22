@@ -53,8 +53,8 @@ export default {
 
   data: () => ({
     editor: null,
-    /** Drupal's answer on the format's filters, or null while it has none. */
-    liveFilters: null,
+    /** Drupal's answer on a format's filters, as `{ format, names }`. */
+    liveFilters: { format: null, names: null },
     /** Set by beforeDestroy(), for create() to check when it resumes. */
     gone: false,
   }),
@@ -93,7 +93,8 @@ export default {
     /** The filters, from the prop, Drupal, or the options; null when unknown. */
     knownFilters() {
       if (Array.isArray(this.filters)) return this.filters
-      if (Array.isArray(this.liveFilters)) return this.liveFilters
+      const { format, names } = this.liveFilters
+      if (format === this.format && Array.isArray(names)) return names
       const configured = this.plugin.options.filters[this.format]
       return Array.isArray(configured) ? configured : null
     },
@@ -132,6 +133,12 @@ export default {
   },
 
   watch: {
+    // The toolbar is fixed when the editor is created, so only the filters
+    // follow. A `key` on the component is what brings another toolbar.
+    format() {
+      return this.loadFilters()
+    },
+
     value(to) {
       // Only push into CKEditor when the change came from somewhere else;
       // setData on every keystroke would move the caret to the start.
@@ -201,7 +208,10 @@ export default {
     /** Ask Drupal which filters the format runs, if it will say. */
     async loadFilters() {
       if (Array.isArray(this.filters)) return
-      this.liveFilters = await filtersFor(this.$store, this.format)
+      const { format } = this
+      const names = await filtersFor(this.$store, format)
+      // An answer for a format the prop has since left is no use.
+      if (format === this.format) this.liveFilters = { format, names }
     },
 
     /**

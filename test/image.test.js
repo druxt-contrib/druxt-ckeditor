@@ -87,15 +87,17 @@ function fakeEditor({
   }
 }
 
-/** The downcast API, with a figure holding an img or not. */
+/** The downcast API, with a figure holding an img, a linked img, or neither. */
 function downcastApi({ consumed = true, figure = 'img' } = {}) {
   const calls = []
   const img = { is: (type, name) => type === 'element' && name === 'img' }
   const other = { is: () => false }
-  const figureElement =
-    figure === null
-      ? null
-      : { getChildren: () => (figure === 'img' ? [other, img] : [other]) }
+  const link = {
+    is: (type, name) => type === 'element' && name === 'a',
+    getChildren: () => [img],
+  }
+  const children = { img: [other, img], link: [link, other] }[figure] || [other]
+  const figureElement = figure === null ? null : { getChildren: () => children }
   const api = {
     consumable: { consume: () => consumed },
     mapper: { toViewElement: () => figureElement },
@@ -441,4 +443,16 @@ test('an editor without image uploads has nothing to listen to', () => {
   const { editor, listeners } = fakeEditor({ uploads: false })
   new (imageUploadAdapter({}))(editor).afterInit()
   assert.deepEqual(listeners, {})
+})
+
+test('the attributes go on the img when a link wraps it', () => {
+  const { editor, downcasts } = fakeEditor()
+  new DrupalImageCompatibility(editor).afterInit()
+  const { api, calls, img } = downcastApi({ figure: 'link' })
+  downcasts['attribute:dataEntityUuid'](
+    { name: 'attribute:dataEntityUuid' },
+    { item: {}, attributeNewValue: 'uuid-1' },
+    api
+  )
+  assert.deepEqual(calls, [['set', 'data-entity-uuid', 'uuid-1', img]])
 })

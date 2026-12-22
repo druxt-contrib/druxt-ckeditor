@@ -312,6 +312,47 @@ describe('DruxtCkeditor', () => {
     )
   })
 
+  test('a new format brings its own filters, whichever answer comes last', async () => {
+    const created = []
+    loader.loadCkeditor.mockResolvedValue(fakeNamespace(created))
+    const format = (name, filters) => ({
+      attributes: { drupal_internal__format: name, filters },
+    })
+    const formats = {
+      data: [
+        format('basic_html', { filter_caption: {} }),
+        format('plain', { filter_html: {} }),
+      ],
+    }
+    const store = storeWith({ formats })
+    const wrapper = mountEditor({ store })
+    await flush()
+    const captioned =
+      '<figure class="image"><img src="/a.png"><figcaption>A</figcaption></figure>'
+    const emitted = () => wrapper.emitted('input').slice(-1)[0][0]
+    created[0].editor.type(captioned)
+    expect(emitted()).toContain('data-caption')
+
+    await wrapper.setProps({ format: 'plain' })
+    await flush()
+    created[0].editor.type(captioned)
+    expect(emitted()).toContain('<figcaption>')
+
+    // The answer for a format that is no longer the prop comes back late.
+    const answers = []
+    store.dispatch.mockImplementation(
+      () => new Promise((resolve) => answers.push(() => resolve(formats)))
+    )
+    await wrapper.setProps({ format: 'basic_html' })
+    await wrapper.setProps({ format: 'plain' })
+    answers[1]()
+    await flush()
+    answers[0]()
+    await flush()
+    created[0].editor.type(captioned)
+    expect(emitted()).toContain('<figcaption>')
+  })
+
   test('an editor that will not start keeps the textarea and says why', async () => {
     const namespace = fakeNamespace([])
     namespace.editorClassic.ClassicEditor.create = jest.fn(async () => {

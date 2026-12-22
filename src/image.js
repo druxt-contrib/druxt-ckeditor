@@ -187,9 +187,12 @@ function allowEntityAttributes(editor) {
       dispatcher.on(`attribute:${model}`, (event, data, api) => {
         if (!api.consumable.consume(data.item, event.name)) return
         const figure = api.mapper.toViewElement(data.item)
+        // A linked image is inside the link, not the figure's own child.
         const image =
           figure &&
-          [...figure.getChildren()].find((c) => c.is('element', 'img'))
+          [...figure.getChildren()]
+            .flatMap((c) => (c.is('element', 'a') ? [...c.getChildren()] : [c]))
+            .find((c) => c.is('element', 'img'))
         const target = image || figure
         if (!target) return
         if (data.attributeNewValue === null) {
